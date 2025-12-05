@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Roulette - Gioco</title>
+<style>
+  :root{--bg:#0f1226;--panel:#0b0d17;--accent:#e8e8e8}
+  html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+  body{background:linear-gradient(180deg,#081022 0%, #07101b 60%);color:var(--accent);display:flex;align-items:center;justify-content:center}
+  .game-wrap{width:1000px;max-width:98vw;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:16px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,0.6)}
+  .top{display:flex;gap:12px;align-items:center}
+  canvas{background:transparent;display:block;border-radius:12px}
+  #ui{display:flex;flex-direction:column;gap:10px;margin-left:18px;min-width:220px}
+  .controls{display:flex;gap:10px}
+  button{background:#11131b;border:1px solid rgba(255,255,255,0.06);color:var(--accent);padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+  button:active{transform:translateY(1px)}
+  #result{margin-top:12px;padding:10px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);min-height:48px;display:flex;align-items:center;justify-content:center;font-size:20px}
+  .legend{font-size:13px;opacity:0.8;margin-top:8px}
+  .footer{margin-top:12px;font-size:12px;opacity:0.8}
+  .badge{display:inline-block;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.03);margin-right:6px}
+  @media(max-width:900px){.top{flex-direction:column}.game-wrap{padding:12px}}
+</style>
+</head>
+<body>
+  <div class="game-wrap">
+    <div class="top">
+      <div style="flex:1;position:relative">
+        <canvas id="wheel" width="700" height="700" style="width:100%;height:auto"></canvas>
+        <canvas id="fx" width="700" height="700" style="position:absolute;left:0;top:0;pointer-events:none;width:100%;height:auto"></canvas>
+      </div>
+      <div id="ui">
+        <div class="controls">
+          <button id="playBtn">Gioca</button>
+          <button id="exitBtn">Esci</button>
+          <button id="resetBtn">Reset</button>
+          <button id="fxToggleBtn" style="margin-left:6px">Effetti: Off</button>
+        </div>
+        <div id="result">Benvenuto! Premi <strong>Gioca</strong> per lanciare la pallina.</div>
+        <div class="legend">
+          <div class="badge">0 verde</div>
+          <div class="badge" style="background:rgba(255,0,0,0.06)">rossi</div>
+          <div class="badge" style="background:rgba(0,0,0,0.06)">neri</div>
+        </div>
+        <div class="footer">Roulette europea (0-36) — animazioni e fuochi d'artificio</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+try {
+(() => {
+  // Sequenza numeri roulette europea (orario) partendo da 0
+  const SEQUENCE = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+  const COLORS = n => n===0? 'green' : (isRed(n) ? 'red' : 'black');
+  function isRed(n){ // lista rossi standard
+    return [32,19,21,25,34,27,36,30,23,5,16,1,14,9,18,7,12,3].includes(n);
+  }
+
+  const wheel = document.getElementById('wheel');
+  const fxCanvas = document.getElementById('fx');
+  const wctx = wheel.getContext('2d');
+  const fctx = fxCanvas.getContext('2d');
+  const DPR = Math.max(1, window.devicePixelRatio || 1);
+  [wheel,fxCanvas].forEach(c => { c.width = c.clientWidth * DPR; c.height = c.clientWidth * DPR; c.getContext('2d').setTransform(DPR,0,0,DPR,0,0); });
+
+  const center = { x: wheel.width/DPR/2, y: wheel.height/DPR/2 };
+  const radius = Math.min(center.x, center.y) - 10;
+  const innerRadius = radius * 0.55;
+
+  const segments = SEQUENCE.length;
+  let wheelAngle = 0; // radians
+  let wheelSpinSpeed = 0; // rad/s
+  let ballAngle = 0;
+  let ballSpeed = 0; // rad/s (opposite direction)
+  let animId = null;
+  let spinning = false;
+  let targetIndex = null;
+  let lastTime = null;
+
+  function drawWheel(){
+    const ctx = wctx;
+    ctx.clearRect(0,0,wheel.width/DPR,wheel.height/DPR);
+    // subtle radial background to improve contrast
+    ctx.save();
+    const g = ctx.createRadialGradient(center.x, center.y, innerRadius*0.2, center.x, center.y, radius);
+    g.addColorStop(0, 'rgba(255,255,255,0.02)');
+    g.addColorStop(1, 'rgba(0,0,0,0.45)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(center.x, center.y, radius, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+    // rim
+    for(let i=0;i<segments;i++){
+      const start = (i/segments)*Math.PI*2 + wheelAngle;
+      const end = ((i+1)/segments)*Math.PI*2 + wheelAngle;
+      ctx.beginPath();
+      ctx.moveTo(center.x,center.y);
+      ctx.arc(center.x,center.y, radius, start, end);
+      ctx.closePath();
+      ctx.fillStyle = (COLORS(SEQUENCE[i]) === 'green' ? '#17c964' : (COLORS(SEQUENCE[i]) === 'red' ? '#ff5b5b' : '#0f1724'));
+      ctx.fill();
+      // inner cut
+      ctx.beginPath();
+      ctx.moveTo(center.x,center.y);
+      ctx.arc(center.x,center.y, innerRadius, end, start, true);
+      ctx.closePath();
+      ctx.fillStyle = '#071018';
+      ctx.fill();
+      // numbers
+      const mid = (start+end)/2;
+      ctx.save();
+      ctx.translate(center.x + Math.cos(mid)*(innerRadius+ (radius-innerRadius)/2), center.y + Math.sin(mid)*(innerRadius+ (radius-innerRadius)/2));
+      ctx.rotate(mid + Math.PI/2);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 14px Arial';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      // stroke for contrast
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+      ctx.strokeText(SEQUENCE[i].toString(), 0, 0);
+      ctx.fillText(SEQUENCE[i].toString(), 0, 0);
+      ctx.restore();
+    }
+    // outer rim stroke for clarity
+    ctx.beginPath(); ctx.arc(center.x, center.y, radius, 0, Math.PI*2); ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 3; ctx.stroke();
+    // center disk
+    ctx.beginPath();
+    ctx.arc(center.x,center.y, innerRadius*0.9, 0, Math.PI*2);
+    ctx.fillStyle = '#05060a';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(center.x,center.y, innerRadius*0.5, 0, Math.PI*2);
+    ctx.fillStyle = '#0b1220';
+    ctx.fill();
+    // marker (top)
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(center.x, center.y - radius - 4);
+    ctx.lineTo(center.x - 12, center.y - radius + 18);
+    ctx.lineTo(center.x + 12, center.y - radius + 18);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawBall(){
+    const ctx = wctx;
+    // ball orbits in rim area
+    const r = radius * 0.93;
+    const x = center.x + Math.cos(ballAngle)*r;
+    const y = center.y + Math.sin(ballAngle)*r;
+    // shadow
+    ctx.beginPath();
+    ctx.ellipse(x+6,y+8,8,5,0,0,Math.PI*2);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
+    // white ball
+    ctx.beginPath();
+    ctx.arc(x,y,9,0,Math.PI*2);
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.15)'; ctx.stroke();
+  }
+
+  function update(dt){
+    // wheel slows by friction
+    if(!spinning) return;
+    // Integrate
+    // wheel rotates forward (clockwise visually) and ball rotates opposite
+    wheelAngle += wheelSpinSpeed * dt;
+    ballAngle += ballSpeed * dt;
+    // put small friction
+    wheelSpinSpeed *= Math.pow(0.995, dt*60);
+    ballSpeed *= Math.pow(0.995, dt*60);
+
+    // if targetIndex set, create a gentle capture: compute angle of pocket and adjust speeds to align
+    if(targetIndex !== null){
+      // target pocket angular center (in wheel coords with wheelAngle applied)
+      const segAngle = (2*Math.PI)/segments;
+      const pocketCenter = - (targetIndex + 0.5) * segAngle; // negative because ball and wheel directions
+      // current relative position (ballAngle - wheelAngle)
+      let rel = normalizeAngle(ballAngle - wheelAngle);
+      let goal = normalizeAngle(pocketCenter);
+      let diff = normalizeAngle(goal - rel);
+      // when diff small and speeds low -> stop
+      const speedAbs = Math.abs(wheelSpinSpeed) + Math.abs(ballSpeed);
+      if(speedAbs < 0.02 && Math.abs(diff) < segAngle*0.4){
+        // land
+        spinning = false;
+        // snap to exactly the pocket
+        const finalAngle = wheelAngle + goal + segAngle*0.5; // produce landing position
+        ballAngle = finalAngle;
+        showResult(SEQUENCE[targetIndex]);
+      } else {
+        // nudge speeds slightly to reduce diff
+        wheelSpinSpeed += diff * 0.001 * (dt*60);
+        ballSpeed -= diff * 0.0012 * (dt*60);
+      }
+    } else {
+      // if speeds are low, choose a target randomly and begin capture
+      if(Math.abs(wheelSpinSpeed) < 0.04 && Math.abs(ballSpeed) < 0.04){
+        targetIndex = Math.floor(Math.random()*segments);
+      }
+    }
+  }
+
+  function normalizeAngle(a){
+    a = ((a % (Math.PI*2)) + Math.PI*2)%(Math.PI*2);
+    if(a > Math.PI) a -= Math.PI*2;
+    return a;
+  }
+
+  // FX: fireworks particle system
+  const particles = [];
+  let fxEnabled = false; // default off to improve visibility
+  function spawnFireworks(x,y, hue){
+    const count = 40; // fewer particles when enabled
+    for(let i=0;i<count;i++){
+      const ang = Math.random()*Math.PI*2;
+      const speed = 1 + Math.random()*4;
+      particles.push({x,y,vx:Math.cos(ang)*speed, vy:Math.sin(ang)*speed, life:Math.random()*1.2+0.4, ttl:0, size:1+Math.random()*3, hue});
+    }
+  }
+  function updateFX(dt){
+    if(!fxEnabled) return;
+    // clear with slight opacity for trails
+    fctx.globalCompositeOperation = 'source-over';
+    // reduce darkening from FX canvas
+    fctx.fillStyle = 'rgba(5,6,10,0.02)';
+    fctx.fillRect(0,0,fxCanvas.width/DPR,fxCanvas.height/DPR);
+    fctx.globalCompositeOperation = 'lighter';
+    for(let i=particles.length-1;i>=0;i--){
+      const p = particles[i];
+      p.ttl += dt;
+      p.vy += 9.8 * dt * 0.3; // gravity
+      p.x += p.vx;
+      p.y += p.vy;
+      const alpha = Math.max(0, 1 - p.ttl/p.life);
+      fctx.beginPath();
+      fctx.globalAlpha = alpha;
+      fctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+      fctx.fillStyle = `hsl(${p.hue}, 100%, 60%)`;
+      fctx.fill();
+      if(p.ttl > p.life) particles.splice(i,1);
+    }
+    fctx.globalAlpha = 1;
+    fctx.globalCompositeOperation = 'source-over';
+  }
+
+  function showResult(number){
+    const el = document.getElementById('result');
+    el.innerHTML = `Numero uscito: <strong style="font-size:26px;color:${COLORS(number)==='red'? '#ff6b6b':COLORS(number)==='black'? '#ddd':'#7ef79b'}">${number} (${COLORS(number)})</strong>`;
+    // highlight segment
+    highlightSegment(SEQUENCE.indexOf(number));
+    // spawn fireworks at top (approx where pocket is drawn)
+    const segIdx = SEQUENCE.indexOf(number);
+    // compute angle and position
+    const segAngle = (2*Math.PI)/segments;
+    const angle = wheelAngle + (segIdx + 0.5)*segAngle + Math.PI/2;
+    // map to canvas coordinates
+    const x = center.x + Math.cos(angle)*(innerRadius+ (radius-innerRadius)/2);
+    const y = center.y + Math.sin(angle)*(innerRadius+ (radius-innerRadius)/2);
+    // convert to fx canvas coords (same size)
+    spawnFireworks(x,y, Math.random()*360);
+  }
+
+  let highlightTimer = 0;
+  let highlighted = null;
+  function highlightSegment(idx){ highlighted = idx; highlightTimer = 3.0; }
+
+  function drawHighlight(){ if(highlighted===null) return; const ctx = wctx; const seg = highlighted; const segAngle = (2*Math.PI)/segments; const start = (seg/segments)*Math.PI*2 + wheelAngle; const end = ((seg+1)/segments)*Math.PI*2 + wheelAngle; ctx.save(); ctx.beginPath(); ctx.moveTo(center.x,center.y); ctx.arc(center.x,center.y, radius, start, end); ctx.closePath(); ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fill(); ctx.restore(); }
+
+  function render(time){
+    if(!lastTime) lastTime = time; const dt = Math.min(0.05, (time-lastTime)/1000); lastTime = time;
+    update(dt);
+    drawWheel();
+    drawHighlight();
+    drawBall();
+    updateFX(dt);
+    if(highlightTimer>0){ highlightTimer -= dt; if(highlightTimer<=0) highlighted = null; }
+    animId = requestAnimationFrame(render);
+  }
+
+  // Controls
+  document.getElementById('playBtn').addEventListener('click', ()=>{
+    if(spinning) return; // ignore if already spinning
+    // reset
+    targetIndex = null;
+    highlighted = null;
+    document.getElementById('result').textContent = 'Lancio in corso...';
+    // initial spin speeds randomized
+    wheelSpinSpeed = 6 + Math.random()*6; // rad/s
+    ballSpeed = - (10 + Math.random()*6); // ball opposite and faster
+    spinning = true;
+    lastTime = null;
+    if(!animId) animId = requestAnimationFrame(render);
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', ()=>{
+    spinning = false; wheelSpinSpeed=0; ballSpeed=0; targetIndex=null; highlighted=null; particles.length=0; document.getElementById('result').textContent = 'Pronto.';
+  });
+
+  document.getElementById('exitBtn').addEventListener('click', ()=>{
+    // Stop animation/resources then navigate back to previous page
+    try{
+      spinning = false;
+      if (animId) cancelAnimationFrame(animId);
+      animId = null;
+      particles.length = 0;
+    } catch (e) {
+      // ignore
+    }
+    // Navigate back; fallback to homepage of the ubriaco section
+    if (window.history && window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.href = '/ubriaco/roulette-tonic';
+    }
+});
+
+  // FX toggle button
+  const fxBtn = document.getElementById('fxToggleBtn');
+  if(fxBtn){
+    fxBtn.addEventListener('click', ()=>{
+      fxEnabled = !fxEnabled;
+      fxBtn.textContent = 'Effetti: ' + (fxEnabled ? 'On' : 'Off');
+      if(fxEnabled && particles.length===0){
+        spawnFireworks(center.x, center.y, 200);
+      }
+    });
+  }
+
+  // initial draw
+  drawWheel();
+  ballAngle = -0.4; // start some angle
+  // start fx render loop even if idle
+  function idleFXLoop(t){ updateFX(1/60); requestAnimationFrame(idleFXLoop); }
+  requestAnimationFrame(idleFXLoop);
+
+})();
+} catch (e) {
+  console.error(e);
+  try {
+    const el = document.getElementById('result');
+    if (el) el.textContent = 'Errore runtime: ' + (e && e.message ? e.message : String(e));
+    const overlay = document.createElement('div');
+    overlay.style = 'position:fixed;inset:12px;z-index:9999;background:rgba(0,0,0,0.85);color:#fff;padding:18px;border-radius:8px;font-size:16px;pointer-events:auto;overflow:auto;';
+    overlay.textContent = 'Errore di runtime: ' + (e && e.message ? e.message : String(e));
+    document.body.appendChild(overlay);
+  } catch (_) {
+    // ignore
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Slot Machine Triplo 7</title>
+<style>
+    body {
+        background: #111;
+        color: #fff;
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        display: flex;
+    }
+
+    /* SIDEBAR SINISTRA */
+    .sidebar {
+        width: 300px;
+        background: #222;
+        padding: 20px;
+        height: 100vh;
+        position: fixed;
+        left: 0;
+        top: 0;
+        overflow-y: auto;
+        border-right: 3px solid #444;
+    }
+
+    .sidebar h2 {
+        margin-top: 0;
+        font-size: 22px;
+        color: #ffcc00;
+    }
+
+    .sidebar p {
+        margin-bottom: 20px;
+        line-height: 1.4em;
+        font-size: 16px;
+    }
+
+    /* CONTENUTO PRINCIPALE SLOT */
+    .content {
+        margin-left: 330px;
+        width: calc(100% - 330px);
+        text-align: center;
+        padding-top: 50px;
+    }
+
+    h1 {
+        margin-bottom: 40px;
+    }
+
+    .slot {
+        font-size: 60px;
+        margin-bottom: 30px;
+        letter-spacing: 20px;
+    }
+
+    button {
+        background: #ffcc00;
+        border: none;
+        padding: 15px 30px;
+        font-size: 18px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: bold;
+    }
+
+    button:hover {
+        background: #e6b800;
+    }
+
+    #messaggio {
+        margin-top: 20px;
+        font-size: 24px;
+        height: 30px;
+    }
+
+    #exitBtn {
+        background: #c43d3d;
+        margin-left: 10px;
+    }
+
+    #exitBtn:hover {
+        background: #a33030;
+    }
+</style>
+</head>
+<body>
+
+<!-- ⭐ SIDEBAR A SINISTRA ⭐ -->
+<div class="sidebar">
+    <h2>📘 Funzioni delle combinazioni</h2>
+
+    <p><strong>Campana (🔔🔔🔔):</strong><br>
+    scegli un giocatore che dovrà fare 5 giri su se stesso e poi bere uno shot.</p>
+
+    <p><strong>Limone (🍋🍋🍋):</strong><br>
+    scegli un giocatore che dovrà leccare un oggetto (o una persona se consenziente), altrimenti beve 1 shot.</p>
+
+    <p><strong>Ciliegie (🍒🍒🍒):</strong><br>
+    scegli un argomento generale, poi indica un giocatore: ha 5 secondi per dire una parola inerente, altrimenti beve uno shot.</p>
+
+    <p><strong>BAR (BAR BAR BAR):</strong><br>
+    tutti i giocatori preparano un drink da farti bere alla goccia.</p>
+
+    <p><strong>Triplo 7 (777):</strong><br>
+    entri in GOD MODE fino al tuo prossimo turno:<br>
+    - puoi far bere uno shot a tutti<br>
+    - puoi scegliere un giocatore che beve per tutti (shot = numero giocatori)<br>
+    - puoi far bere a tutti una quantità di shot a tua scelta, bevendoli anche tu</p>
+</div>
+
+<!-- ⭐ CONTENUTO PRINCIPALE ⭐ -->
+<div class="content">
+
+<h1>🎰 SLOT MACHINE TRIPLO 7 🎰</h1>
+
+<div class="slot" id="slotDisplay">❓ ❓ ❓</div>
+
+<button onclick="giocaSlot()">GIRA!</button>
+<button id="exitBtn">Esci</button>
+
+<div id="messaggio"></div>
+
+</div>
+
+
+<script>
+    // Simboli della slot
+    const simboli = ["7", "BAR", "🍒", "🍋", "🔔"];
+
+    // Funzione che genera un simbolo NON 7
+    function generaSimboloNon7() {
+        const non7 = simboli.filter(s => s !== "7");
+        return non7[Math.floor(Math.random() * non7.length)];
+    }
+
+    // Simbolo qualsiasi
+    function generaSimbolo() {
+        return simboli[Math.floor(Math.random() * simboli.length)];
+    }
+
+    // SLOT MACHINE con probabilità personalizzate
+    function giocaSlot() {
+
+        let col1, col2, col3;
+
+        const probabilita = Math.random();
+
+        if (probabilita <= 0.03) {
+            // 🔥 10% → TRIPLO 7
+            col1 = "7";
+            col2 = "7";
+            col3 = "7";
+
+            document.getElementById("messaggio").textContent =
+                "🎉 JACKPOT EPICO! TRIPLO 7! 🎉";
+
+        } else if (probabilita <= 0.20) {
+            // 🍒 27% → combinazione vincente NON 7
+            const simboloVincente = generaSimboloNon7();
+            col1 = simboloVincente;
+            col2 = simboloVincente;
+            col3 = simboloVincente;
+
+            document.getElementById("messaggio").textContent =
+                `🎉 COMBINAZIONE VINCENTE! TRIPLO ${simboloVincente}! 🎉`;
+
+        } else {
+            // ❌ 63% → combinazione perdente
+            col1 = generaSimbolo();
+            col2 = generaSimbolo();
+
+            do { col3 = generaSimbolo(); }
+            while (col3 === col1 && col3 === col2);
+
+            document.getElementById("messaggio").textContent =
+                "Nessuna combinazione vincente. Riprova!";
+        }
+
+        document.getElementById("slotDisplay").textContent = `${col1} ${col2} ${col3}`;
+    }
+
+    // Pulsante Esci
+    document.getElementById("exitBtn").addEventListener("click", () => {
+        window.close();
+        history.back();
+    });
+</script>
+
+</body>
+</html>

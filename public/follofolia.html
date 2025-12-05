@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Estrazione Casuale – Stile Follonica</title>
+
+<style>
+    body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-family: "Poppins", sans-serif;
+        background: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=80') no-repeat center center/cover;
+        backdrop-filter: blur(4px);
+    }
+
+    .container {
+        width: 380px;
+        padding: 30px;
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.18);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        text-align: center;
+        color: #fff;
+    }
+
+    h1 {
+        margin-top: 0;
+        margin-bottom: 20px;
+        font-size: 1.8rem;
+        letter-spacing: 1px;
+        text-shadow: 0 2px 5px rgba(0,0,0,0.4);
+    }
+
+    input {
+        width: 120px;
+        padding: 10px;
+        margin: 10px;
+        border-radius: 10px;
+        border: none;
+        font-size: 1rem;
+        text-align: center;
+        background: rgba(255, 255, 255, 0.4);
+        color: #003153;
+        backdrop-filter: blur(5px);
+    }
+
+    input::placeholder {
+        color: #003153;
+    }
+
+    button {
+        padding: 12px 30px;
+        margin-top: 10px;
+        border: none;
+        border-radius: 12px;
+        font-size: 1rem;
+        cursor: pointer;
+        background: #005b96;
+        color: white;
+        transition: 0.3s;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    button:hover {
+        background: #0077c8;
+        transform: scale(1.05);
+    }
+
+    #result {
+        margin-top: 25px;
+        font-size: 2rem;
+        font-weight: bold;
+        text-shadow: 0 3px 6px rgba(0,0,0,0.45);
+    }
+
+</style>
+</head>
+<body>
+
+<div class="container">
+
+    <h1>Estrazione Casuale</h1>
+
+    <input id="min" type="number" placeholder="Min">
+    <input id="max" type="number" placeholder="Max">
+
+    <br>
+    <button id="playBtn">GIOCA</button>
+    <button id="exitBtn" style="background: #c43d3d; margin-left: 10px;">Esci</button>
+
+    <div id="result"></div>
+
+</div>
+
+<script>
+    const minInput = document.getElementById("min");
+    const maxInput = document.getElementById("max");
+    const playBtn = document.getElementById("playBtn");
+    const result = document.getElementById("result");
+
+    playBtn.addEventListener("click", () => {
+        const min = parseInt(minInput.value);
+        const max = parseInt(maxInput.value);
+
+        if (isNaN(min) || isNaN(max)) {
+            result.textContent = "Inserisci i numeri!";
+            return;
+        }
+
+        if (min > max) {
+            result.textContent = "Min deve essere < Max";
+            return;
+        }
+
+        const random = Math.floor(Math.random() * (max - min + 1)) + min;
+
+        result.textContent = random;
+    });
+
+    // Pulsante Esci
+    const exitBtn = document.getElementById("exitBtn");
+    exitBtn.addEventListener("click", () => {
+        window.close();
+        history.back();
+    });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gioco del Dado - 6 Facce</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#7dd3fc;--muted:#94a3b8}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Arial}
+    body{margin:0;min-height:100vh;background:linear-gradient(180deg,#051124 0%,#081226 60%);color:#e6eef8;display:flex;align-items:center;justify-content:center;padding:24px}
+    .app{width:100%;max-width:760px;background:linear-gradient(180deg,rgba(255,255,255,0.03),rgba(255,255,255,0.01));border-radius:12px;padding:24px;box-shadow:0 8px 30px rgba(2,6,23,0.7)}
+    header{display:flex;align-items:center;gap:16px}
+    h1{margin:0;font-size:1.3rem}
+    p.lead{margin:6px 0 18px;color:var(--muted)}
+
+    .board{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+
+    /* dado (SVG container) */
+    .die-wrap{width:220px;height:220px;display:flex;align-items:center;justify-content:center;perspective:900px}
+    svg.die{width:160px;height:160px;border-radius:12px;filter:drop-shadow(0 8px 18px rgba(2,6,23,0.6));background:linear-gradient(180deg,#fff 0%,#f3f7fb 100%)}
+
+    /* animation */
+    .rolling{animation:shake 900ms cubic-bezier(.25,.8,.25,1)}
+    @keyframes shake{
+      0%{transform:rotate(0deg) scale(1)}
+      20%{transform:rotate(60deg) scale(1.05)}
+      40%{transform:rotate(-30deg) scale(0.98)}
+      60%{transform:rotate(20deg) scale(1.02)}
+      80%{transform:rotate(-10deg) scale(0.99)}
+      100%{transform:rotate(0deg) scale(1)}
+    }
+
+    .controls{display:flex;flex-direction:column;gap:12px}
+    .actions{background:rgba(255,255,255,0.02);padding:14px;border-radius:8px;min-width:320px}
+    .result{font-weight:700;font-size:1.2rem;margin:6px 0}
+    button{background:var(--accent);border:none;padding:10px 14px;border-radius:8px;font-weight:600;color:#022633;cursor:pointer}
+    button.secondary{background:transparent;color:var(--accent);border:1px solid rgba(125,211,252,0.15)}
+    .small{padding:6px 10px;font-size:0.9rem}
+
+    .edit-form{display:none;flex-direction:column;gap:8px;margin-top:10px}
+    .edit-form input{width:100%;padding:8px;border-radius:6px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit}
+    .note{font-size:0.85rem;color:var(--muted)}
+
+    footer{margin-top:16px;color:var(--muted);font-size:0.85rem}
+    @media (max-width:640px){.board{flex-direction:column;align-items:center}.actions{min-width:unset;width:100%}}
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <h1>Gioco del Dado — 6 facce</h1>
+        <p class="lead">Clicca <strong>Lancia dado</strong> per tirare. Ogni faccia mostra un'azione (personalizzabile).</p>
+      </div>
+      <button id="exitBtn" style="background:#c43d3d;margin-left:auto">Esci</button>
+    </header>
+
+    <section class="board">
+      <div class="die-wrap">
+        <!-- SVG del dado: mostriamo i puntini (pips) dinamicamente con JS -->
+        <svg class="die" viewBox="0 0 100 100" aria-labelledby="dieLabel" role="img">
+          <title id="dieLabel">Dado a 6 facce</title>
+          <rect x="5" y="5" width="90" height="90" rx="8" ry="8" fill="white" stroke="#e6eef8" stroke-opacity="0.06"/>
+          <g id="pips" fill="#022633"></g>
+        </svg>
+      </div>
+
+      <div class="controls">
+        <div class="actions">
+          <div class="result" id="resultText">Pronto per lanciare...</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="rollBtn">Lancia dado</button>
+            <button class="secondary small" id="editBtn">Personalizza azioni</button>
+          </div>
+
+          <form class="edit-form" id="editForm">
+            <div class="note">Inserisci le azioni per ciascuna faccia (1...6). Lascia vuoto per usare il valore predefinito.</div>
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px">
+              <input placeholder="1 → bevi uno shot" id="a1">
+              <input placeholder="2 → fai un brindisi" id="a2">
+              <input placeholder="3 → seleziona qualcuno" id="a3">
+              <input placeholder="4 → racconta una barzelletta" id="a4">
+              <input placeholder="5 → perdi un turno" id="a5">
+              <input placeholder="6 → scegli due" id="a6">
+            </div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <button type="button" id="saveActions">Salva</button>
+              <button type="button" class="secondary" id="cancelEdit">Annulla</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="note">Consiglio: giocate responsabilmente. Non suggeriremo azioni illegali o pericolose.</div>
+      </div>
+    </section>
+
+    <footer>Vuoi modifiche (colore, suono, animazione)? Dimmi cosa preferisci.</footer>
+  </main>
+
+  <script>
+    // Azioni di default in italiano
+    const defaultActions = [
+      'Bevi uno shot',
+      'Sasso carte forbice con qualcuno , chi perde beve',
+      'Scegli un giocatore che beve',
+      'Racconta una barzelletta: se nessuno ride bevi , chi ride beve',
+      'Salta il prossimo turno',
+      'tutti bevono'
+    ];
+
+    let actions = [...defaultActions];
+
+    const pipsGroup = document.getElementById('pips');
+    const resultText = document.getElementById('resultText');
+    const rollBtn = document.getElementById('rollBtn');
+    const editBtn = document.getElementById('editBtn');
+    const editForm = document.getElementById('editForm');
+    const saveActions = document.getElementById('saveActions');
+    const cancelEdit = document.getElementById('cancelEdit');
+    const exitBtn = document.getElementById('exitBtn');
+    const dieSvg = document.querySelector('svg.die');
+
+    // posizioni dei puntini per il coordinate system 0..100
+    const positions = {
+      TL: [25,25], TC: [50,25], TR: [75,25],
+      ML: [25,50], MC: [50,50], MR: [75,50],
+      BL: [25,75], BC: [50,75], BR: [75,75]
+    };
+
+    // mapping faccia -> array di posizioni chiave
+    const faces = {
+      1: ['MC'],
+      2: ['TL','BR'],
+      3: ['TL','MC','BR'],
+      4: ['TL','TR','BL','BR'],
+      5: ['TL','TR','MC','BL','BR'],
+      6: ['TL','ML','BL','TR','MR','BR']
+    };
+
+    function drawFace(n){
+      pipsGroup.innerHTML = '';
+      const keys = faces[n];
+      keys.forEach(k=>{
+        const [cx,cy] = positions[k];
+        const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+        c.setAttribute('cx', cx);
+        c.setAttribute('cy', cy);
+        c.setAttribute('r', 6.5);
+        pipsGroup.appendChild(c);
+      });
+    }
+
+    // animazione e scelta casuale
+    function rollDice(){
+      rollBtn.disabled = true;
+      dieSvg.classList.add('rolling');
+      resultText.textContent = 'Lancio...';
+
+      // piccolo timeout per la durata dell'animazione
+      setTimeout(()=>{
+        const value = Math.floor(Math.random()*6)+1;
+        drawFace(value);
+        resultText.textContent = `${value} — ${actions[value-1]}`;
+        dieSvg.classList.remove('rolling');
+        rollBtn.disabled = false;
+      }, 900);
+    }
+
+    // init con faccia 1
+    drawFace(1);
+
+    rollBtn.addEventListener('click', rollDice);
+
+    // edit actions toggling
+    editBtn.addEventListener('click', ()=>{
+      editForm.style.display = editForm.style.display === 'flex' ? 'none' : 'flex';
+      // popola i placeholder
+      ['a1','a2','a3','a4','a5','a6'].forEach((id,i)=>{
+        const el = document.getElementById(id);
+        el.value = actions[i] || '';
+      });
+    });
+
+    cancelEdit.addEventListener('click', ()=>{ editForm.style.display='none'; });
+
+    saveActions.addEventListener('click', ()=>{
+      ['a1','a2','a3','a4','a5','a6'].forEach((id,i)=>{
+        const v = document.getElementById(id).value.trim();
+        actions[i] = v.length ? v : defaultActions[i];
+      });
+      editForm.style.display='none';
+      resultText.textContent = 'Azioni aggiornate — pronto per lanciare!';
+    });
+
+    // accessibilità: tasto invio sul bottone lancia
+    rollBtn.addEventListener('keyup', (e)=>{ if(e.key==='Enter') rollDice(); });
+
+    // pulsante esci
+    exitBtn.addEventListener('click', ()=>{
+      window.close();
+      history.back();
+    });
+
+    // consiglio: evita di incoraggiare consumo per minori o pericoloso
+  </script>
+</body>
+</html>

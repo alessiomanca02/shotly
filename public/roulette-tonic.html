@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Roulette - Ball Launch (Fireworks)</title>
+  <style>
+    body{
+      margin:0;min-height:100vh;
+      display:flex;align-items:center;justify-content:center;
+      background:#071022;font-family:Arial;color:#e6eef8;
+      overflow:hidden;
+    }
+    .container{
+      width:900px;display:flex;flex-direction:column;
+      align-items:center;gap:18px;padding:20px;z-index:2;
+      position:relative;
+    }
+    button{
+      background:#e6b422;border:none;padding:12px 18px;
+      border-radius:10px;font-weight:700;cursor:pointer;font-size:16px;
+      margin-top:5px;
+    }
+    canvas{
+      background:transparent;border-radius:10px;
+      box-shadow:0 8px 30px rgba(0,0,0,0.6);
+    }
+
+    #resultMessage{
+      position:fixed;
+      top:50%; left:50%;
+      transform:translate(-50%,-50%);
+      padding:20px 35px;
+      background:rgba(0,0,0,0.75);
+      border:2px solid #fff;
+      border-radius:14px;
+      font-size:28px;
+      font-weight:bold;
+      color:#fff;
+      display:none;
+      z-index:9999;
+      text-align:center;
+    }
+
+    #fireCanvas{
+      position:fixed;
+      top:0; left:0;
+      width:100vw; height:100vh;
+      pointer-events:none;
+      z-index:8888;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="fireCanvas"></canvas>
+
+  <div class="container">
+    <canvas id="wheelCanvas" width="560" height="560"></canvas>
+
+    <!-- PULSANTE LANCIA -->
+    <button id="spinBtn">Lancia la pallina</button>
+
+    <!-- PULSANTE ESCI (AGGIUNTO) -->
+    <button id="exitBtn" style="background:#c43d3d;">Esci</button>
+
+    <div id="resultBox">La ruota gira costantemente...</div>
+  </div>
+
+  <div id="resultMessage"></div>
+
+<script>
+/* ----------------------------------------------------------
+   CANVAS FIREWORKS REALISTICI
+----------------------------------------------------------- */
+const fireCanvas = document.getElementById("fireCanvas");
+const fctx = fireCanvas.getContext("2d");
+fireCanvas.width = window.innerWidth;
+fireCanvas.height = window.innerHeight;
+
+let fireworks = [];
+let particles = [];
+
+class Firework {
+  constructor(x, y, tx, ty){
+    this.x = x;
+    this.y = y;
+    this.tx = tx;
+    this.ty = ty;
+    this.distanceToTarget = calcDist(x, y, tx, ty);
+    this.distanceTraveled = 0;
+    this.angle = Math.atan2(ty-y, tx-x);
+    this.speed = 3;
+    this.brightness = random(50,70);
+  }
+  update(index){
+    let vx = Math.cos(this.angle) * this.speed;
+    let vy = Math.sin(this.angle) * this.speed;
+    this.x += vx;
+    this.y += vy;
+
+    this.distanceTraveled = calcDist(this.x, this.y, this.tx, this.ty);
+    if(this.distanceTraveled >= this.distanceToTarget){
+      createParticles(this.tx, this.ty);
+      fireworks.splice(index,1);
+    }
+  }
+  draw(){
+    fctx.beginPath();
+    fctx.fillStyle = "white";
+    fctx.arc(this.x,this.y,2,0,Math.PI*2);
+    fctx.fill();
+  }
+}
+
+class Particle {
+  constructor(x,y){
+    this.x = x;
+    this.y = y;
+    this.angle = random(0,Math.PI*2);
+    this.speed = random(2, 10);
+    this.friction = 0.95;
+    this.gravity = 0.25;
+    this.hue = random(0,360);
+    this.brightness = random(50,80);
+    this.alpha = 1;
+    this.decay = random(0.01,0.02);
+  }
+  update(index){
+    this.speed *= this.friction;
+    this.x += Math.cos(this.angle)*this.speed;
+    this.y += Math.sin(this.angle)*this.speed + this.gravity;
+    this.alpha -= this.decay;
+    if(this.alpha <= 0){
+      particles.splice(index,1);
+    }
+  }
+  draw(){
+    fctx.save();
+    fctx.globalAlpha = this.alpha;
+    fctx.beginPath();
+    fctx.fillStyle = `hsl(${this.hue},100%,${this.brightness}%)`;
+    fctx.arc(this.x,this.y,3,0,Math.PI*2);
+    fctx.fill();
+    fctx.restore();
+  }
+}
+
+function createParticles(x,y){
+  let count = 50 + Math.random()*40;
+  for(let i=0;i<count;i++){
+    particles.push(new Particle(x,y));
+  }
+}
+
+function random(a,b){ return Math.random()*(b-a)+a; }
+function calcDist(a,b,c,d){ return Math.sqrt((c-a)**2+(d-b)**2); }
+
+function launchFirework(){
+  let x = fireCanvas.width/2;
+  let y = fireCanvas.height;
+  let tx = random(100, fireCanvas.width-100);
+  let ty = random(50, fireCanvas.height/2);
+  fireworks.push(new Firework(x,y,tx,ty));
+}
+
+function runFireworks(){
+  fctx.globalCompositeOperation = "destination-out";
+  fctx.fillRect(0,0,fireCanvas.width,fireCanvas.height);
+  fctx.globalCompositeOperation = "lighter";
+
+  fireworks.forEach((fw,i)=>{
+    fw.update(i);
+    fw.draw();
+  });
+  particles.forEach((p,i)=>{
+    p.update(i);
+    p.draw();
+  });
+
+  requestAnimationFrame(runFireworks);
+}
+
+runFireworks();
+
+/* ----------------------------------------------------------
+   ROULETTE ORIGINALE + AGGIUNTE
+----------------------------------------------------------- */
+
+const canvas = document.getElementById('wheelCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const cx = W/2, cy = H/2;
+const wheelRadius = Math.min(W,H)*0.42;
+const rimRadius = wheelRadius * 0.92;
+
+const numbers = [0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const redSet = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+const sectorCount = numbers.length;
+
+let wheelAngle = 0;
+let wheelSpinVel = 0.0125;
+
+let ballActive = false;
+let ballAngle = 0;
+let ballSpinVel = 0;
+let ballRad = rimRadius;
+let ballFalling = false;
+
+const resultBox = document.getElementById('resultBox');
+const resultMessage = document.getElementById('resultMessage');
+const spinBtn = document.getElementById('spinBtn');
+const exitBtn = document.getElementById('exitBtn'); // <-- PULSANTE ESCI
+
+function drawWheel(){
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(wheelAngle);
+
+  const sectAng = 2*Math.PI/sectorCount;
+  for (let i=0;i<sectorCount;i++){
+    const start = i*sectAng;
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.arc(0,0,wheelRadius,start,start+sectAng);
+    ctx.closePath();
+    const num = numbers[i];
+    ctx.fillStyle = (num===0) ? '#0b8a3e' : (redSet.has(num) ? '#b92222' : '#0b0b0b');
+    ctx.fill();
+
+    ctx.save();
+    const mid = start + sectAng/2;
+    ctx.rotate(mid);
+    ctx.translate(wheelRadius*0.77,0);
+    ctx.rotate(Math.PI/2);
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(num),0,0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawBall(){
+  if(!ballActive) return;
+  const x = cx + ballRad * Math.cos(ballAngle);
+  const y = cy + ballRad * Math.sin(ballAngle);
+  ctx.beginPath();
+  ctx.fillStyle = '#fff';
+  ctx.arc(x,y,9,0,Math.PI*2);
+  ctx.fill();
+}
+
+function drawPointer(){
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - wheelRadius - 10);
+  ctx.lineTo(cx-14, cy - wheelRadius - 46);
+  ctx.lineTo(cx+14, cy - wheelRadius - 46);
+  ctx.closePath();
+  ctx.fillStyle = '#e6b422';
+  ctx.fill();
+}
+
+function finalizeResult(){
+  const sectAng = 2*Math.PI/sectorCount;
+  let angleOnWheel = (ballAngle - wheelAngle) % (2*Math.PI);
+  if(angleOnWheel < 0) angleOnWheel += 2*Math.PI;
+  let index = Math.floor(angleOnWheel / sectAng);
+  index = (index + sectorCount) % sectorCount;
+  const landed = numbers[index];
+
+  resultBox.innerHTML = `La pallina è atterrata su <strong>${landed}</strong>.`;
+
+  resultMessage.innerHTML = `🎉 RISULTATO: <br><span style="font-size:38px">${landed}</span>`;
+  resultMessage.style.display = "block";
+
+  for(let i=0;i<4;i++) setTimeout(()=>launchFirework(), i*350);
+}
+
+function animate(){
+  wheelAngle += wheelSpinVel;
+
+  if(ballActive){
+    if(!ballFalling){
+      ballAngle += ballSpinVel;
+      ballSpinVel *= 0.993;
+      if(Math.abs(ballSpinVel) < 0.006 + Math.random()*0.004){
+        ballFalling = true;
+      }
+    } else {
+      ballAngle += ballSpinVel*0.2;
+      ballRad -= 1.6 + Math.random()*0.6;
+      if(ballRad <= wheelRadius*0.28){
+        finalizeResult();
+        ballActive = false;
+      }
+    }
+  }
+
+  ctx.clearRect(0,0,W,H);
+  drawWheel();
+  drawBall();
+  drawPointer();
+  requestAnimationFrame(animate);
+}
+animate();
+
+spinBtn.addEventListener('click', () => {
+  if(ballActive) return;
+  resultMessage.style.display = "none";
+  ballActive = true;
+  ballFalling = false;
+  ballRad = rimRadius;
+  ballAngle = Math.random()*Math.PI*2;
+  const base = (wheelSpinVel>0) ? -1 : 1;
+  ballSpinVel = base * (0.38 + Math.random()*0.28);
+  resultBox.innerHTML = 'La pallina è stata lanciata...';
+});
+
+/* ----------------------------------------------------------
+   TASTO ESCI - AGGIUNTO
+----------------------------------------------------------- */
+exitBtn.addEventListener('click', () => {
+  // 1) Prova a chiudere la finestra
+  window.close();
+
+  // 2) Se bloccato dal browser, torna indietro
+  history.back();
+});
+</script>
+</body>
+</html>
